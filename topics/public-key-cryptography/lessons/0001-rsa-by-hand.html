@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RSA by Hand</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<main>
+<p class="kicker">Public-Key Cryptography · Lesson 1 · About 25 minutes</p>
+<h1>RSA by hand: a whole key pair with <span class="math">n</span> = 33</h1>
+<p class="lede">By the end, you will have made an RSA key pair with pencil and paper, used it to encrypt and decrypt a message, checked every step in Python, and broken the key yourself.</p>
+
+<p>This course works toward one question: <em>if RSA always decrypts correctly, is it secure?</em> To answer it, you first need RSA that decrypts correctly. You'll build that today with primes small enough to do in your head. Then you'll see why it is nowhere near secure.</p>
+
+<div class="predict"><strong>Predict first</strong>
+Alice publishes two numbers, <span class="math">n</span> = 33 and <span class="math">e</span> = 3, so that anyone can send her secret messages. Only she can read them. Write down your guess before you read on: could someone who sees only those two numbers read her messages too? How would they do it?
+<details><summary>Keep your answer. You'll test it at the end of the lesson.</summary>Hold on to your guess. The section "Break your own key" answers it.</details>
+</div>
+
+<h2>The recipe</h2>
+<p>RSA is a <strong>public-key</strong> cryptosystem: "you can tell everybody the encryption key, publicly! But it only lets you encrypt, not decrypt" (<a href="https://ocw.mit.edu/courses/6-1200j-mathematics-for-computer-science-spring-2024/mit6_1200j_s24_lec10.pdf">MIT 6.1200J Lecture 10</a>, §3). Here is the textbook recipe from that lecture. The worksheet below walks you through it.</p>
+<ol class="steps">
+<li>Pick two primes <span class="math">p</span> and <span class="math">q</span> and keep them secret. Publish <span class="math">n = p·q</span>, the <strong>modulus</strong>.</li>
+<li>Compute <span class="math">φ(n) = (p−1)(q−1)</span>. This is Euler's <strong>totient</strong>. Lesson 3 explains where it comes from.</li>
+<li>Pick a <strong>public exponent</strong> <span class="math">e</span> that shares no factor with <span class="math">φ(n)</span>, so that gcd(<span class="math">e</span>, <span class="math">φ(n)</span>) = 1.</li>
+<li>Find the <strong>private exponent</strong> <span class="math">d</span> with <span class="math">e·d</span> mod <span class="math">φ(n)</span> = 1. This makes <span class="math">d</span> the <strong>modular inverse</strong> of <span class="math">e</span>.</li>
+<li>The public key is <span class="math">(n, e)</span>. The private key is <span class="math">(n, d)</span>. Keep <span class="math">p</span>, <span class="math">q</span>, <span class="math">φ(n)</span> and <span class="math">d</span> secret.</li>
+</ol>
+<p>To encrypt a message <span class="math">m</span> (a whole number from 0 to <span class="math">n</span>−1) and decrypt a ciphertext <span class="math">c</span>:</p>
+<p class="eq"><span class="math">c = m<sup>e</sup></span> mod <span class="math">n</span> &nbsp;&nbsp;&nbsp;&nbsp; <span class="math">m = c<sup>d</sup></span> mod <span class="math">n</span></p>
+<p class="cite">RFC 8017, the PKCS #1 standard, gives the same two formulas as RSAEP (<a href="https://www.rfc-editor.org/rfc/rfc8017#section-5.1.1">§5.1.1</a>) and RSADP (<a href="https://www.rfc-editor.org/rfc/rfc8017#section-5.1.2">§5.1.2</a>). It rejects any <span class="math">m</span> outside 0 to <span class="math">n</span>−1 with "message representative out of range."</p>
+
+<div class="rule">
+  <strong>"mod n" means "the remainder after dividing by n."</strong>
+  64 mod 33 = 31, because 64 = 1·33 + 31. Every result is squeezed into 0 to <span class="math">n</span>−1, so the numbers never get out of hand. Python writes it <code>64 % 33</code>.
+</div>
+
+<h2>Worksheet: make the key with p = 3, q = 11</h2>
+<p>Use pencil and paper, not Python. Python comes next, to check your work. Press <b>Check</b> or Enter after each answer. A wrong answer gets a hint, never the answer itself.</p>
+<div id="keygen"></div>
+
+<h3>A shortcut for big powers</h3>
+<p>Step 7 asks for 31<sup>7</sup> mod 33. Don't compute 31<sup>7</sup>, which has 11 digits. Reduce mod 33 after every multiplication instead. The answer is the same and the numbers stay small:</p>
+<pre><code>31² = 961         961 mod 33 = <b>4</b>
+31⁴ = (31²)² → 4² = <b>16</b>
+31⁷ = 31⁴ · 31² · 31 → 16 · 4 · 31 = 1984 → 1984 mod 33 = <span class="out">?</span></code></pre>
+<p>This is the idea behind <strong>repeated squaring</strong>, which "can compute rem(c<sup>a</sup>, n) with just O(log a) arithmetic operations" (<a href="https://ocw.mit.edu/courses/6-1200j-mathematics-for-computer-science-spring-2024/mit6_1200j_s24_lec10.pdf">MIT Lecture 10</a>, §2.6). Lesson 2 makes it precise.</p>
+
+<h2>Check every step in Python</h2>
+<p>Run these in <code>python3</code> (3.8 or newer, for <code>pow(e, -1, phi)</code>). Before each line runs, say out loud what you expect it to print.</p>
+<pre><code>from math import gcd
+
+p, q = 3, 11
+n = p * q
+phi = (p - 1) * (q - 1)
+[e for e in range(2, phi) if gcd(e, phi) == 1]   <span class="out"># every legal e below φ(n)</span>
+
+e = 3
+d = pow(e, -1, phi)      <span class="out"># the modular inverse of e mod φ(n)</span>
+(e * d) % phi            <span class="out"># must be 1</span>
+
+m = 4
+c = pow(m, e, n)         <span class="out"># three-argument pow is m**e % n, done the fast way</span>
+pow(c, d, n)             <span class="out"># back to m?</span></code></pre>
+<p>Then try every possible message at once:</p>
+<pre><code>all(pow(pow(m, e, n), d, n) == m for m in range(n))</code></pre>
+<p>It prints <code>True</code>: all 33 messages come back. Notice that the list includes 0, 3 and 11, which share a factor with 33. Hold on to that. MIT's proof in §3 starts with "let's assume <span class="math">m</span> is relatively prime to <span class="math">pq</span>", so those three messages aren't covered by it. Lesson 3 closes the gap.</p>
+
+<div class="predict"><strong>Predict, then run</strong>
+Make a second key in Python with <span class="math">p</span> = 5, <span class="math">q</span> = 11, <span class="math">e</span> = 3. Before running anything, work out <span class="math">n</span> and <span class="math">φ(n)</span> on paper. Will <span class="math">d</span> be smaller or larger than <span class="math">φ(n)</span>? Will the <code>all(...)</code> check print <code>True</code> again?
+<details><summary>Show the answer</summary><span class="math">n</span> = 55 and <span class="math">φ</span> = 40. <code>pow(3, -1, 40)</code> is 27, since 3·27 = 81 = 2·40 + 1. A modular inverse mod 40 is always below 40. The check prints <code>True</code> again. One <code>True</code> per key is evidence, but it isn't a proof for <em>every</em> key. Lesson 4 is about that difference.</details>
+</div>
+
+<h2>Break your own key</h2>
+<p>Back to your prediction. Eve sees the public key (33, 3) and the ciphertext 31. She also knows the recipe above, because the recipe is public. Her plan:</p>
+<ol class="steps">
+<li>Factor <span class="math">n</span>: 33 = 3 · 11.</li>
+<li>Now she knows <span class="math">p</span> and <span class="math">q</span>, so she computes <span class="math">φ(n)</span> = 20.</li>
+<li>Step 4 of the recipe gives her <span class="math">d</span> = 7, the same private key Alice has.</li>
+</ol>
+<pre><code>n, e = 33, 3
+p = next(k for k in range(2, n) if n % k == 0)   <span class="out"># trial division: 3</span>
+q = n // p
+d = pow(e, -1, (p - 1) * (q - 1))
+pow(31, d, n)                                     <span class="out"># Alice's message</span></code></pre>
+<p>So the whole secret is the factorisation of <span class="math">n</span>. Real keys use primes hundreds of digits long, and trial division on a 600-digit <span class="math">n</span> would never finish. That is the <strong>factoring assumption</strong>: "Relies on <em>Factoring</em> being hard! No efficient method known to factor <span class="math">n</span> into its two primes" (<a href="https://ocw.mit.edu/courses/6-1200j-mathematics-for-computer-science-spring-2024/mit6_1200j_s24_lec10.pdf">MIT Lecture 10</a>, §3.1).</p>
+
+<div class="rule">
+  <strong>Security rests on an assumption, not a proof.</strong>
+  "We are <em>assuming</em> factoring is hard; we don't have a proof." The lecture goes further: decrypting one message might not need <span class="math">d</span> at all. So RSA also relies on the <strong>RSA assumption</strong>, "computing <span class="math">e</span><sup>th</sup> roots modulo <span class="math">pq</span> is also hard."
+  <span class="cite"><a href="https://ocw.mit.edu/courses/6-1200j-mathematics-for-computer-science-spring-2024/mit6_1200j_s24_lec10.pdf">MIT Lecture 10</a>, §3.1</span>
+</div>
+<div class="rule">
+  <strong>Even with a huge n, today's recipe isn't safe to use.</strong>
+  MIT's §3.3 warns: "Don't implement RSA yourself now, expecting it to be secure! This is a simplified version." RFC 8017 says the bare formulas "are not intended to provide security apart from a scheme." What you built today is <strong>textbook RSA</strong>. Lessons 5 and 6 show what goes wrong with it and how OAEP and PSS fix it.
+  <span class="cite"><a href="https://www.rfc-editor.org/rfc/rfc8017#section-5">RFC 8017 §5</a></span>
+</div>
+
+<h2>Your "why?" list</h2>
+<p>You just used three facts without proving them. Each one is a later lesson. Note which one bothers you most and tell your teacher, because that's where to go deeper first.</p>
+<ul class="why-list">
+<li><b>Why does d exist?</b> Why does <span class="math">e</span> need gcd(<span class="math">e</span>, <span class="math">φ</span>) = 1, and how do you find <span class="math">d</span> when trial and error is too slow? → Lesson 2: GCD, extended Euclid, inverses.</li>
+<li><b>Why does decryption undo encryption?</b> Why is <span class="math">m<sup>ed</sup></span> mod <span class="math">n</span> = <span class="math">m</span>, including for 0, 3 and 11? → Lesson 3: Euler, Fermat, CRT.</li>
+<li><b>Why does the standard say λ, not φ?</b> RFC 8017 requires <span class="math">e·d</span> ≡ 1 (mod <span class="math">λ(n)</span>), where <span class="math">λ(n)</span> = lcm(<span class="math">p</span>−1, <span class="math">q</span>−1) (<a href="https://www.rfc-editor.org/rfc/rfc8017#section-3.2">§3.2</a>). For 33, <span class="math">λ</span> = 10, not 20. → Lesson 3.</li>
+</ul>
+
+<div class="talk"><strong>For your talk</strong>
+A plain-language picture of the key pair: <em>a padlock you hand out freely.</em> Anyone can snap it shut on a box (encrypt with <span class="math">(n, e)</span>). Only the key you kept (<span class="math">d</span>) opens it. The weak point of the analogy, worth saying out loud: the padlock's design gives away how to cut the key, if you can factor <span class="math">n</span>. Today, with <span class="math">n</span> = 33, anyone can.
+</div>
+
+<h2>Check yourself</h2>
+<p>From memory, without scrolling up.</p>
+<div id="quiz" class="quiz-block"></div>
+
+<h2>Keep going</h2>
+<p><strong>Read next:</strong> <a href="https://ocw.mit.edu/courses/6-1200j-mathematics-for-computer-science-spring-2024/mit6_1200j_s24_lec10.pdf">MIT 6.1200J Lecture 10 notes</a>, §3 to §3.3 (pages 4 and 5). It is the same recipe as today, plus the proof sketch you'll rebuild in Lesson 3. Then skim <a href="https://www.rfc-editor.org/rfc/rfc8017#section-3">RFC 8017 §3.1, §3.2</a> and <a href="https://www.rfc-editor.org/rfc/rfc8017#section-5.1">§5.1</a> to see how the standard writes the same formulas.</p>
+<p><strong>Keep for review:</strong> the <a href="../reference/rsa-map.html">RSA map</a> lines up each formula with its Python and its RFC 8017 section. It grows every lesson, and it is the backbone of a talk.</p>
+<p><strong>Ask your teacher:</strong> anything unclear is worth asking about in the chat, however small. When you finish, send your quiz score, which questions you missed, your prediction from the top and how it held up, and which "why?" bothers you most.</p>
+<footer>Next: Lesson 2, where <span class="math">d</span> comes from (GCD, extended Euclid, modular inverse).</footer>
+</main>
+<script src="../assets/quiz.js"></script>
+<script src="../assets/worksheet.js"></script>
+<script src="0001-rsa-by-hand.quiz.js"></script>
+<script>
+Worksheet.mount(document.getElementById("keygen"), {
+  id: "pkc/lesson-1",
+  steps: [
+    { label: "The modulus: <span class=\"math\">n = p·q</span> =", answer: 33,
+      hint: "Multiply the two primes.", why: "<span class=\"math\">n</span> = 33 is public." },
+    { label: "The totient: <span class=\"math\">φ(n) = (p−1)(q−1)</span> =", answer: 20,
+      hint: "Subtract 1 from each prime first, then multiply.", why: "2 · 10 = 20. Keep it secret: anyone who knows it can find <span class=\"math\">d</span>." },
+    { label: "Tick <em>every</em> value that is allowed as <span class=\"math\">e</span> (it must share no factor with <span class=\"math\">φ(n)</span> other than 1).", pick: [2, 3, 4, 5, 6, 7, 8, 9], answer: [3, 7, 9],
+      hint: "20 = 2·2·5. Any <span class=\"math\">e</span> divisible by 2 or by 5 shares a factor with 20.", why: "3, 7 and 9 have no factor 2 or 5. We'll use <span class=\"math\">e</span> = 3." },
+    { label: "With <span class=\"math\">e</span> = 3, find <span class=\"math\">d</span> between 1 and 19 such that 3·<span class=\"math\">d</span> mod 20 = 1. Trial and error is fine.", answer: 7,
+      hint: "List 3·d for d = 1, 2, 3, … and look for one that is 1 more than a multiple of 20: 21, 41, 61, …", why: "3·7 = 21 = 1·20 + 1. The private key is (33, 7)." },
+    { label: "Encrypt <span class=\"math\">m</span> = 4: <span class=\"math\">c</span> = 4<sup>3</sup> mod 33 =", answer: 31,
+      hint: "4<sup>3</sup> = 64. Subtract 33 until you land between 0 and 32.", why: "64 − 33 = 31. Anyone with the public key could do this step." },
+    { label: "Encrypt <span class=\"math\">m</span> = 2: <span class=\"math\">c</span> = 2<sup>3</sup> mod 33 =", answer: 8,
+      hint: "2<sup>3</sup> is already below 33.", why: "8 is below 33, so no reduction is needed. Hold on: Lesson 5 shows why small messages like this are dangerous." },
+    { label: "Decrypt <span class=\"math\">c</span> = 31: 31<sup>7</sup> mod 33 =  (use the shortcut below the worksheet)", answer: 4,
+      hint: "Work from the shortcut: 16 · 4 · 31 = 1984. Now find 1984 mod 33 (33 · 60 = 1980).", why: "You got your message back. Decryption undid encryption." },
+  ],
+});
+Quiz.mount(document.getElementById("quiz"), window.QUIZ);
+</script>
+</body>
+</html>

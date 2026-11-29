@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RSA Map</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<main>
+<p class="kicker">Public-Key Cryptography · Reference</p>
+<h1>RSA map: formula ↔ Python ↔ RFC 8017</h1>
+<p>Each row lines up one idea three ways: as math, as Python and as the section of <a href="https://www.rfc-editor.org/rfc/rfc8017">RFC 8017</a> (PKCS #1 v2.2) that specifies it. The map grows with each lesson. The toy column uses <span class="math">p</span> = 3, <span class="math">q</span> = 11, <span class="math">e</span> = 3.</p>
+
+<h2>Key generation <span class="cite">Lesson 1</span></h2>
+<div class="table-wrap"><table>
+<tr><th>Formula</th><th>Python</th><th>Toy</th><th>RFC 8017</th></tr>
+<tr><td><span class="math">n = p·q</span></td><td><code>n = p * q</code></td><td>33</td><td><a href="https://www.rfc-editor.org/rfc/rfc8017#section-3.1">§3.1</a> RSA modulus</td></tr>
+<tr><td><span class="math">φ(n) = (p−1)(q−1)</span></td><td><code>phi = (p-1)*(q-1)</code></td><td>20</td><td>Not used: the RFC uses <span class="math">λ</span></td></tr>
+<tr><td><span class="math">λ(n) = </span>lcm(<span class="math">p</span>−1, <span class="math">q</span>−1)</td><td><code>math.lcm(p-1, q-1)</code> (3.9+)</td><td>10</td><td><a href="https://www.rfc-editor.org/rfc/rfc8017#section-3.1">§3.1</a>, <a href="https://www.rfc-editor.org/rfc/rfc8017#section-2">§2</a></td></tr>
+<tr><td>gcd(<span class="math">e</span>, <span class="math">φ</span>) = 1</td><td><code>math.gcd(e, phi) == 1</code></td><td>gcd(3, 20) = 1</td><td><a href="https://www.rfc-editor.org/rfc/rfc8017#section-3.1">§3.1</a>: 3 ≤ <span class="math">e</span> ≤ <span class="math">n</span>−1, gcd(<span class="math">e</span>, <span class="math">λ(n)</span>) = 1</td></tr>
+<tr><td><span class="math">e·d</span> ≡ 1 (mod <span class="math">φ</span>)</td><td><code>d = pow(e, -1, phi)</code> (3.8+)</td><td>7</td><td><a href="https://www.rfc-editor.org/rfc/rfc8017#section-3.2">§3.2</a>: mod <span class="math">λ(n)</span>, with <span class="math">d</span> &lt; <span class="math">n</span></td></tr>
+<tr><td>Public key <span class="math">(n, e)</span></td><td><code>(n, e)</code></td><td>(33, 3)</td><td><a href="https://www.rfc-editor.org/rfc/rfc8017#section-3.1">§3.1</a></td></tr>
+<tr><td>Private key <span class="math">(n, d)</span></td><td><code>(n, d)</code></td><td>(33, 7)</td><td><a href="https://www.rfc-editor.org/rfc/rfc8017#section-3.2">§3.2</a> first form. The second form (<span class="math">p, q, dP, dQ, qInv</span>) comes with CRT in Lesson 3.</td></tr>
+</table></div>
+
+<h2>Textbook encryption and decryption <span class="cite">Lesson 1</span></h2>
+<div class="table-wrap"><table>
+<tr><th>Formula</th><th>Python</th><th>Toy</th><th>RFC 8017</th></tr>
+<tr><td><span class="math">c = m<sup>e</sup></span> mod <span class="math">n</span>, for 0 ≤ <span class="math">m</span> &lt; <span class="math">n</span></td><td><code>c = pow(m, e, n)</code></td><td>4 → 31</td><td><a href="https://www.rfc-editor.org/rfc/rfc8017#section-5.1.1">§5.1.1</a> RSAEP</td></tr>
+<tr><td><span class="math">m = c<sup>d</sup></span> mod <span class="math">n</span></td><td><code>m = pow(c, d, n)</code></td><td>31 → 4</td><td><a href="https://www.rfc-editor.org/rfc/rfc8017#section-5.1.2">§5.1.2</a> RSADP</td></tr>
+<tr><td>Check every <span class="math">m</span> for one key</td><td><code>all(pow(pow(m,e,n),d,n) == m for m in range(n))</code></td><td>True</td><td>None. This is testing, not a proof (Lesson 4).</td></tr>
+</table></div>
+<p class="cite">RFC 8017 §5: these primitives "are not intended to provide security apart from a scheme." Used bare like this, they are textbook RSA.</p>
+
+<h2>Security assumptions <span class="cite">Lesson 1</span></h2>
+<dl class="gloss">
+<dt>Factoring assumption</dt>
+<dd>No efficient method is known to find <span class="math">p</span> and <span class="math">q</span> from a large <span class="math">n</span>. It is assumed, not proved. Whoever factors <span class="math">n</span> can compute <span class="math">φ</span> and then <span class="math">d</span>. <span class="cite"><a href="https://ocw.mit.edu/courses/6-1200j-mathematics-for-computer-science-spring-2024/mit6_1200j_s24_lec10.pdf">MIT 6.1200J Lecture 10</a>, §3.1</span></dd>
+<dt>RSA assumption</dt>
+<dd>Computing <span class="math">e</span>-th roots modulo <span class="math">pq</span> is hard, so a single message can't be recovered without <span class="math">d</span> either. <span class="cite">Same source.</span></dd>
+</dl>
+
+<footer>Lessons: <a href="../lessons/0001-rsa-by-hand.html">1, RSA by hand</a>.</footer>
+</main>
+</body>
+</html>
